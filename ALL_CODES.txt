@@ -1,0 +1,308 @@
+================================================================================
+#1 — 01_classification_numeric.ipynb
+================================================================================
+# Step 1: Load & Inspect Dataset
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import StandardScaler, LabelEncoder
+from sklearn.pipeline import Pipeline
+from sklearn.metrics import accuracy_score, classification_report, ConfusionMatrixDisplay
+
+df = pd.read_csv("your_dataset.csv", na_values=["?", "NA", "N/A", " "])  # <-- CHANGE file name
+print("Shape:", df.shape)
+print("Missing values:\n", df.isnull().sum())
+df.head()
+
+# Step 2: Clean & Train/Test Split
+TARGET = "target"  # <-- CHANGE target column name
+DROP_COLS = []     # <-- CHANGE e.g. ["id"] if any ID column exists
+
+df = df.drop(columns=DROP_COLS).drop_duplicates().dropna(subset=[TARGET])
+X = df.drop(columns=[TARGET])
+y = LabelEncoder().fit_transform(df[TARGET])
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+print("Train:", X_train.shape, "Test:", X_test.shape)
+
+# Step 3: Preprocess (Impute Missing + Scale on Train Only)
+prep = Pipeline([
+    ("imputer", SimpleImputer(strategy="median")),
+    ("scaler", StandardScaler()),   # Use MinMaxScaler() if Min-Max is asked
+])
+X_train = prep.fit_transform(X_train)
+X_test = prep.transform(X_test)
+
+# Step 4: Train & Compare Models
+from sklearn.linear_model import LogisticRegression
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.svm import SVC
+
+models = {
+    "Logistic Regression": LogisticRegression(max_iter=1000),
+    "KNN": KNeighborsClassifier(n_neighbors=5),
+    "Decision Tree": DecisionTreeClassifier(random_state=42),
+    "Random Forest": RandomForestClassifier(n_estimators=100, random_state=42),
+    "SVM": SVC(random_state=42),
+}
+
+for name, model in models.items():
+    model.fit(X_train, y_train)
+    acc = accuracy_score(y_test, model.predict(X_test))
+    print(f"{name:22s} -> Accuracy: {acc:.4f}")
+
+# Step 5: Report & Confusion Matrix for Best Model
+best_model = models["Random Forest"]  # <-- CHANGE to your highest-accuracy model
+y_pred = best_model.predict(X_test)
+print(classification_report(y_test, y_pred))
+ConfusionMatrixDisplay.from_predictions(y_test, y_pred, cmap="Blues")
+plt.show()
+
+
+================================================================================
+#2 — 02_classification_mixed.ipynb
+================================================================================
+# Step 1: Load & Inspect Dataset
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import StandardScaler, OneHotEncoder, LabelEncoder
+from sklearn.metrics import accuracy_score, f1_score, classification_report, ConfusionMatrixDisplay
+
+df = pd.read_csv("your_dataset.csv", na_values=["?", "NA", "N/A", " "])  # <-- CHANGE file name
+print("Shape:", df.shape)
+print(df.dtypes)
+print("\nMissing values:\n", df.isnull().sum())
+df.head()
+
+# Step 2: Clean, Handle Booleans & Split
+TARGET = "target"  # <-- CHANGE target column name
+DROP_COLS = []     # <-- CHANGE e.g. ["PassengerId", "Name", "Ticket"]
+
+df = df.drop(columns=DROP_COLS).drop_duplicates().dropna(subset=[TARGET])
+X = df.drop(columns=[TARGET]).copy()
+for col in X.select_dtypes("bool").columns:
+    X[col] = X[col].astype(int)
+
+y = LabelEncoder().fit_transform(df[TARGET])
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+print("Train:", X_train.shape, "Test:", X_test.shape)
+
+# Step 3: Preprocess Numeric & Categorical Columns (`ColumnTransformer`)
+num_cols = X_train.select_dtypes(include="number").columns
+cat_cols = X_train.select_dtypes(exclude="number").columns
+print("Numeric:", list(num_cols))
+print("Categorical:", list(cat_cols))
+
+prep = ColumnTransformer([
+    ("num", Pipeline([("imp", SimpleImputer(strategy="median")), ("sc", StandardScaler())]), num_cols),
+    ("cat", Pipeline([("imp", SimpleImputer(strategy="most_frequent")), ("ohe", OneHotEncoder(handle_unknown="ignore", sparse_output=False))]), cat_cols),
+])
+X_train = prep.fit_transform(X_train)
+X_test = prep.transform(X_test)
+print("Processed shape:", X_train.shape)
+
+# Step 4: Train & Compare Models
+from sklearn.linear_model import LogisticRegression
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.svm import SVC
+
+models = {
+    "Logistic Regression": LogisticRegression(max_iter=1000),
+    "KNN": KNeighborsClassifier(n_neighbors=5),
+    "Decision Tree": DecisionTreeClassifier(random_state=42),
+    "Random Forest": RandomForestClassifier(n_estimators=100, random_state=42),
+    "SVM": SVC(random_state=42),
+}
+
+for name, model in models.items():
+    model.fit(X_train, y_train)
+    pred = model.predict(X_test)
+    print(f"{name:22s} -> Acc: {accuracy_score(y_test, pred):.4f} | F1: {f1_score(y_test, pred, average='weighted'):.4f}")
+
+# Step 5: Report & Confusion Matrix for Best Model
+best_model = models["Random Forest"]  # <-- CHANGE to your best model
+y_pred = best_model.predict(X_test)
+print(classification_report(y_test, y_pred))
+ConfusionMatrixDisplay.from_predictions(y_test, y_pred, cmap="Blues")
+plt.show()
+
+
+================================================================================
+#3 — 03_regression.ipynb
+================================================================================
+# Step 1: Load & Inspect Dataset
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import StandardScaler, OneHotEncoder
+from sklearn.metrics import r2_score, mean_absolute_error, mean_squared_error
+
+df = pd.read_csv("your_dataset.csv", na_values=["?", "NA", "N/A", " "])  # <-- CHANGE file name
+print("Shape:", df.shape)
+print("\nMissing values:\n", df.isnull().sum())
+df.head()
+
+# Step 2: Clean & Train/Test Split
+TARGET = "target"  # <-- CHANGE target column name
+DROP_COLS = []     # <-- CHANGE e.g. ["id"]
+
+df = df.drop(columns=DROP_COLS).drop_duplicates().dropna(subset=[TARGET])
+X = df.drop(columns=[TARGET]).copy()
+for col in X.select_dtypes("bool").columns:
+    X[col] = X[col].astype(int)
+y = df[TARGET]
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+print("Train:", X_train.shape, "Test:", X_test.shape)
+
+# Step 3: Preprocess Numeric & Categorical Columns
+num_cols = X_train.select_dtypes(include="number").columns
+cat_cols = X_train.select_dtypes(exclude="number").columns
+
+prep = ColumnTransformer([
+    ("num", Pipeline([("imp", SimpleImputer(strategy="median")), ("sc", StandardScaler())]), num_cols),
+    ("cat", Pipeline([("imp", SimpleImputer(strategy="most_frequent")), ("ohe", OneHotEncoder(handle_unknown="ignore", sparse_output=False))]), cat_cols),
+])
+X_train = prep.fit_transform(X_train)
+X_test = prep.transform(X_test)
+print("Processed shape:", X_train.shape)
+
+# Step 4: Train & Compare Regression Models
+from sklearn.linear_model import LinearRegression, Ridge
+from sklearn.tree import DecisionTreeRegressor
+from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
+
+models = {
+    "Linear Regression": LinearRegression(),
+    "Ridge": Ridge(alpha=1.0),
+    "Decision Tree": DecisionTreeRegressor(random_state=42),
+    "Random Forest": RandomForestRegressor(n_estimators=100, random_state=42),
+    "Gradient Boosting": GradientBoostingRegressor(random_state=42),
+}
+
+for name, model in models.items():
+    model.fit(X_train, y_train)
+    pred = model.predict(X_test)
+    rmse = np.sqrt(mean_squared_error(y_test, pred))
+    print(f"{name:20s} -> R2: {r2_score(y_test, pred):.4f} | MAE: {mean_absolute_error(y_test, pred):.2f} | RMSE: {rmse:.2f}")
+
+# Step 5: Actual vs Predicted Plot for Best Model
+best_model = models["Random Forest"]  # <-- CHANGE to your best model
+y_pred = best_model.predict(X_test)
+
+plt.scatter(y_test, y_pred, alpha=0.7)
+plt.plot([y_test.min(), y_test.max()], [y_test.min(), y_test.max()], "r--")
+plt.xlabel("Actual")
+plt.ylabel("Predicted")
+plt.title("Actual vs Predicted")
+plt.show()
+
+
+================================================================================
+#4 — 04_clustering.ipynb
+================================================================================
+# Step 1: Load & Inspect Dataset
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import StandardScaler, OneHotEncoder
+from sklearn.cluster import KMeans
+from sklearn.metrics import silhouette_score
+
+df = pd.read_csv("your_dataset.csv", na_values=["?", "NA", "N/A", " "])  # <-- CHANGE file name
+print("Shape:", df.shape)
+df.head()
+
+# Step 2: Clean & Preprocess All Features
+DROP_COLS = []  # <-- CHANGE e.g. ["CustomerID"]
+X = df.drop(columns=DROP_COLS).drop_duplicates().copy()
+for col in X.select_dtypes("bool").columns:
+    X[col] = X[col].astype(int)
+
+num_cols = X.select_dtypes(include="number").columns
+cat_cols = X.select_dtypes(exclude="number").columns
+
+prep = ColumnTransformer([
+    ("num", Pipeline([("imp", SimpleImputer(strategy="median")), ("sc", StandardScaler())]), num_cols),
+    ("cat", Pipeline([("imp", SimpleImputer(strategy="most_frequent")), ("ohe", OneHotEncoder(handle_unknown="ignore", sparse_output=False))]), cat_cols),
+])
+X_scaled = prep.fit_transform(X)
+print("Processed shape:", X_scaled.shape)
+
+# Step 3: Find Best `k` (Elbow + Silhouette Score)
+inertias = []
+for k in range(2, 9):
+    km = KMeans(n_clusters=k, n_init=10, random_state=42)
+    labels = km.fit_predict(X_scaled)
+    inertias.append(km.inertia_)
+    print(f"k={k} -> Silhouette Score: {silhouette_score(X_scaled, labels):.4f}")
+
+plt.plot(range(2, 9), inertias, "o-")
+plt.xlabel("k"); plt.ylabel("Inertia"); plt.title("Elbow Method")
+plt.show()
+
+# Step 4: Train Final K-Means & Inspect Clusters
+K = 3  # <-- CHANGE to best k from Step 3
+X["Cluster"] = KMeans(n_clusters=K, n_init=10, random_state=42).fit_predict(X_scaled)
+print(X["Cluster"].value_counts())
+X.groupby("Cluster").mean(numeric_only=True)
+
+
+================================================================================
+#5 — 05_text_classification.ipynb
+================================================================================
+# Step 1: Load & Inspect Dataset
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.preprocessing import LabelEncoder
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, classification_report
+
+df = pd.read_csv("your_dataset.csv")  # <-- CHANGE file name
+print("Shape:", df.shape)
+df.head()
+
+# Step 2: Clean, Split & TF-IDF Preprocess
+TEXT_COL = "text"     # <-- CHANGE text column name
+TARGET = "label"      # <-- CHANGE label column name
+
+df = df[[TEXT_COL, TARGET]].dropna().drop_duplicates()
+X = df[TEXT_COL].astype(str)
+y = LabelEncoder().fit_transform(df[TARGET])
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
+
+tfidf = TfidfVectorizer(stop_words="english", max_features=5000)
+X_train_vec = tfidf.fit_transform(X_train)
+X_test_vec = tfidf.transform(X_test)
+print("TF-IDF shape:", X_train_vec.shape)
+
+# Step 3: Train & Evaluate Models
+for name, model in [("Naive Bayes", MultinomialNB()), ("Logistic Regression", LogisticRegression(max_iter=1000))]:
+    model.fit(X_train_vec, y_train)
+    pred = model.predict(X_test_vec)
+    print(f"=== {name} | Accuracy: {accuracy_score(y_test, pred):.4f} ===")
+    print(classification_report(y_test, pred))
