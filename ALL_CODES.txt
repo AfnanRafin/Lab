@@ -1,0 +1,381 @@
+================================================================================
+UNINFORMED SEARCH
+================================================================================
+
+================================================================================
+#1 — Uninformed Search/01_BFS.ipynb
+================================================================================
+from collections import deque
+
+maze = [
+    "S.....",
+    ".....#",
+    "....#.",
+    "..##.#",
+    "#....G",
+]
+R, C = len(maze), len(maze[0])
+S, G = (0, 0), (4, 5)
+dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+def bfs():
+    q = deque([(S, [S])])
+    seen = {S}
+    while q:
+        (r, c), path = q.popleft()
+        if (r, c) == G:
+            return path
+        for dr, dc in dirs:
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < R and 0 <= nc < C and maze[nr][nc] != "#" and (nr, nc) not in seen:
+                seen.add((nr, nc))
+                q.append(((nr, nc), path + [(nr, nc)]))
+
+path = bfs()
+print("Path:", path)
+print("Steps:", len(path) - 1 if path else "No path")
+for r in range(R):
+    print(" ".join("*" if (r, c) in (path or []) and maze[r][c] not in "SG" else maze[r][c] for c in range(C)))
+
+
+================================================================================
+#2 — Uninformed Search/02_DFS.ipynb
+================================================================================
+maze = [
+    "S.....",
+    ".....#",
+    "....#.",
+    "..##.#",
+    "#....G",
+]
+R, C = len(maze), len(maze[0])
+S, G = (0, 0), (4, 5)
+dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+def dfs():
+    st = [(S, [S])]
+    seen = set()
+    while st:
+        (r, c), path = st.pop()
+        if (r, c) in seen:
+            continue
+        seen.add((r, c))
+        if (r, c) == G:
+            return path
+        for dr, dc in dirs:
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < R and 0 <= nc < C and maze[nr][nc] != "#" and (nr, nc) not in seen:
+                st.append(((nr, nc), path + [(nr, nc)]))
+
+path = dfs()
+print("Path:", path)
+print("Steps:", len(path) - 1 if path else "No path")
+for r in range(R):
+    print(" ".join("*" if (r, c) in (path or []) and maze[r][c] not in "SG" else maze[r][c] for c in range(C)))
+
+
+================================================================================
+#3 — Uninformed Search/03_UCS.ipynb
+================================================================================
+import heapq
+
+maze = [
+    "S.....",
+    ".....#",
+    "....#.",
+    "..##.#",
+    "#....G",
+]
+R, C = len(maze), len(maze[0])
+S, G = (0, 0), (4, 5)
+dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+def ucs():
+    pq = [(0, S, [S])]
+    best = {S: 0}
+    while pq:
+        g, (r, c), path = heapq.heappop(pq)
+        if g > best[(r, c)]:
+            continue
+        if (r, c) == G:
+            return path, g
+        for dr, dc in dirs:
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < R and 0 <= nc < C and maze[nr][nc] != "#":
+                ch = maze[nr][nc]
+                ng = g + (int(ch) if ch in "23456789" else 1)
+                if ng < best.get((nr, nc), float("inf")):
+                    best[(nr, nc)] = ng
+                    heapq.heappush(pq, (ng, (nr, nc), path + [(nr, nc)]))
+    return None, None
+
+path, cost = ucs()
+print("Path:", path)
+print("Steps:", len(path) - 1 if path else "No path", "| Cost:", cost)
+for r in range(R):
+    print(" ".join("*" if (r, c) in (path or []) and maze[r][c] not in "SG" else maze[r][c] for c in range(C)))
+
+
+================================================================================
+#4 — Uninformed Search/04_IDS.ipynb
+================================================================================
+maze = [
+    "S.....",
+    ".....#",
+    "....#.",
+    "..##.#",
+    "#....G",
+]
+R, C = len(maze), len(maze[0])
+S, G = (0, 0), (4, 5)
+dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+def dls(node, path, limit, seen):
+    if node == G:
+        return path
+    seen[node] = limit
+    if limit == 0:
+        return None
+    r, c = node
+    for dr, dc in dirs:
+        nr, nc = r + dr, c + dc
+        if 0 <= nr < R and 0 <= nc < C and maze[nr][nc] != "#" and seen.get((nr, nc), -1) < limit - 1:
+            res = dls((nr, nc), path + [(nr, nc)], limit - 1, seen)
+            if res:
+                return res
+
+def ids():
+    for limit in range(R * C):
+        res = dls(S, [S], limit, {})
+        if res:
+            print("Found at depth:", limit)
+            return res
+
+path = ids()
+print("Path:", path)
+print("Steps:", len(path) - 1 if path else "No path")
+for r in range(R):
+    print(" ".join("*" if (r, c) in (path or []) and maze[r][c] not in "SG" else maze[r][c] for c in range(C)))
+
+
+================================================================================
+#5 — Uninformed Search/05_Bidirectional_Search.ipynb
+================================================================================
+from collections import deque
+
+maze = [
+    "S.....",
+    ".....#",
+    "....#.",
+    "..##.#",
+    "#....G",
+]
+R, C = len(maze), len(maze[0])
+S, G = (0, 0), (4, 5)
+dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+def bidir():
+    if S == G:
+        return [S]
+    q1, q2 = deque([S]), deque([G])
+    p1, p2 = {S: [S]}, {G: [G]}
+    while q1 and q2:
+        q, cur_p, other_p = (q1, p1, p2) if len(q1) <= len(q2) else (q2, p2, p1)
+        for _ in range(len(q)):
+            r, c = q.popleft()
+            for dr, dc in dirs:
+                nr, nc = r + dr, c + dc
+                nxt = (nr, nc)
+                if 0 <= nr < R and 0 <= nc < C and maze[nr][nc] != "#" and nxt not in cur_p:
+                    cur_p[nxt] = cur_p[(r, c)] + [nxt]
+                    if nxt in other_p:
+                        print("Meet at:", nxt)
+                        return p1[nxt] + p2[nxt][::-1][1:]
+                    q.append(nxt)
+
+path = bidir()
+print("Path:", path)
+print("Steps:", len(path) - 1 if path else "No path")
+for r in range(R):
+    print(" ".join("*" if (r, c) in (path or []) and maze[r][c] not in "SG" else maze[r][c] for c in range(C)))
+
+
+================================================================================
+INFORMED SEARCH
+================================================================================
+
+================================================================================
+#6 — Informed Search/01_A_Star.ipynb
+================================================================================
+import heapq
+
+maze = [
+    "S.....",
+    ".....#",
+    "....#.",
+    "..##.#",
+    "#....G",
+]
+R, C = len(maze), len(maze[0])
+S, G = (0, 0), (4, 5)
+dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+def h(a, b):
+    return abs(a[0] - b[0]) + abs(a[1] - b[1])
+
+def a_star():
+    pq = [(h(S, G), 0, S, [S])]
+    best = {S: 0}
+    while pq:
+        _, g, (r, c), path = heapq.heappop(pq)
+        if g > best[(r, c)]:
+            continue
+        if (r, c) == G:
+            return path, g
+        for dr, dc in dirs:
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < R and 0 <= nc < C and maze[nr][nc] != "#":
+                ch = maze[nr][nc]
+                ng = g + (int(ch) if ch in "23456789" else 1)
+                if ng < best.get((nr, nc), float("inf")):
+                    best[(nr, nc)] = ng
+                    heapq.heappush(pq, (ng + h((nr, nc), G), ng, (nr, nc), path + [(nr, nc)]))
+    return None, None
+
+path, cost = a_star()
+print("Path:", path)
+print("Steps:", len(path) - 1 if path else "No path", "| Cost:", cost)
+for r in range(R):
+    print(" ".join("*" if (r, c) in (path or []) and maze[r][c] not in "SG" else maze[r][c] for c in range(C)))
+
+
+================================================================================
+#7 — Informed Search/02_Greedy_Best_First_Search.ipynb
+================================================================================
+import heapq
+
+maze = [
+    "S.....",
+    ".....#",
+    "....#.",
+    "..##.#",
+    "#....G",
+]
+R, C = len(maze), len(maze[0])
+S, G = (0, 0), (4, 5)
+dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+def h(a, b):
+    return abs(a[0] - b[0]) + abs(a[1] - b[1])
+
+def greedy():
+    pq = [(h(S, G), S, [S])]
+    seen = {S}
+    while pq:
+        _, (r, c), path = heapq.heappop(pq)
+        if (r, c) == G:
+            return path
+        for dr, dc in dirs:
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < R and 0 <= nc < C and maze[nr][nc] != "#" and (nr, nc) not in seen:
+                seen.add((nr, nc))
+                heapq.heappush(pq, (h((nr, nc), G), (nr, nc), path + [(nr, nc)]))
+
+path = greedy()
+print("Path:", path)
+print("Steps:", len(path) - 1 if path else "No path")
+for r in range(R):
+    print(" ".join("*" if (r, c) in (path or []) and maze[r][c] not in "SG" else maze[r][c] for c in range(C)))
+
+
+================================================================================
+#8 — Informed Search/03_Beam_Search.ipynb
+================================================================================
+maze = [
+    "S.....",
+    ".....#",
+    "....#.",
+    "..##.#",
+    "#....G",
+]
+R, C = len(maze), len(maze[0])
+S, G = (0, 0), (4, 5)
+dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+def h(a, b):
+    return abs(a[0] - b[0]) + abs(a[1] - b[1])
+
+def beam_search(width=2):
+    beam = [(S, [S])]
+    seen = {S}
+    while beam:
+        nxt_lvl = {}
+        for (r, c), path in beam:
+            if (r, c) == G:
+                return path
+            for dr, dc in dirs:
+                nr, nc = r + dr, c + dc
+                nxt = (nr, nc)
+                if 0 <= nr < R and 0 <= nc < C and maze[nr][nc] != "#" and nxt not in seen and nxt not in nxt_lvl:
+                    nxt_lvl[nxt] = path + [nxt]
+        beam = sorted(nxt_lvl.items(), key=lambda x: h(x[0], G))[:width]
+        seen.update(n for n, _ in beam)
+
+path = beam_search(width=2)  # try 1, 2, 3
+print("Path:", path)
+print("Steps:", len(path) - 1 if path else "No path")
+for r in range(R):
+    print(" ".join("*" if (r, c) in (path or []) and maze[r][c] not in "SG" else maze[r][c] for c in range(C)))
+
+
+================================================================================
+#9 — Informed Search/04_IDA_Star.ipynb
+================================================================================
+maze = [
+    "S.....",
+    ".....#",
+    "....#.",
+    "..##.#",
+    "#....G",
+]
+R, C = len(maze), len(maze[0])
+S, G = (0, 0), (4, 5)
+dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+def h(a, b):
+    return abs(a[0] - b[0]) + abs(a[1] - b[1])
+
+def ida_star():
+    limit = h(S, G)
+    def dfs(node, g, path):
+        f = g + h(node, G)
+        if f > limit:
+            return f
+        if node == G:
+            return path
+        r, c = node
+        nxt_limit = float("inf")
+        for dr, dc in dirs:
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < R and 0 <= nc < C and maze[nr][nc] != "#" and (nr, nc) not in path:
+                ch = maze[nr][nc]
+                cost = int(ch) if ch in "23456789" else 1
+                res = dfs((nr, nc), g + cost, path + [(nr, nc)])
+                if isinstance(res, list):
+                    return res
+                nxt_limit = min(nxt_limit, res)
+        return nxt_limit
+
+    while True:
+        res = dfs(S, 0, [S])
+        if isinstance(res, list):
+            return res
+        if res == float("inf"):
+            return None
+        limit = res
+
+path = ida_star()
+print("Path:", path)
+print("Steps:", len(path) - 1 if path else "No path")
+for r in range(R):
+    print(" ".join("*" if (r, c) in (path or []) and maze[r][c] not in "SG" else maze[r][c] for c in range(C)))
